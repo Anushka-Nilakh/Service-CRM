@@ -6,6 +6,7 @@ require("dotenv").config();
 const authRoutes = require("./routes/authRoutes");
 const { protect } = require("./middleware/authMiddleware");
 const customerRoutes = require("./routes/customerRoutes");
+const ticketRoutes = require("./routes/ticketRoutes");
 
 const connectDB = require("./config/db");
 
@@ -18,6 +19,7 @@ app.use(express.json());
 // Authentication routes
 app.use("/api/auth", authRoutes);
 app.use("/api/customers", customerRoutes);
+app.use("/api/tickets", ticketRoutes);
 
 // Protected test route
 app.get("/api/auth/profile", protect, (req, res) => {

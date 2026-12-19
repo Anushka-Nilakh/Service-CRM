@@ -14,10 +14,31 @@ const ticketSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Existing CRM customer reference; optional for public submissions.
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
-      required: true,
+      default: null,
+    },
+
+    // Contact details supplied by the person raising the query.
+    requesterName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    requesterEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: "",
+    },
+
+    requesterPhone: {
+      type: String,
+      trim: true,
+      default: "",
     },
 
     priority: {
@@ -44,10 +65,11 @@ const ticketSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Null means this ticket came from the public query form.
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      default: null,
     },
   },
   { timestamps: true }

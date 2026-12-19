@@ -8,6 +8,7 @@ const { protect } = require("./middleware/authMiddleware");
 const customerRoutes = require("./routes/customerRoutes");
 const ticketRoutes = require("./routes/ticketRoutes");
 const publicTicketRoutes = require("./routes/publicTicketRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
 
 const connectDB = require("./config/db");
 
@@ -22,6 +23,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/tickets", ticketRoutes);
 app.use("/api/public", publicTicketRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 
 
 // Protected test route

@@ -1,8 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
-import SubmitQuery from "./pages/SubmitQuery";
+import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import SubmitQuery from "./pages/SubmitQuery";
 
 function App() {
   return (
@@ -10,8 +11,9 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/submit-query" element={<SubmitQuery />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/submit-query" element={<SubmitQuery />} />
       </Routes>
     </BrowserRouter>
   );

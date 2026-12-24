@@ -4,6 +4,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import SubmitQuery from "./pages/SubmitQuery";
+import Customers from "./pages/Customers";
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/submit-query" element={<SubmitQuery />} />
+        <Route path="/customers" element={<Customers />} />
       </Routes>
     </BrowserRouter>
   );

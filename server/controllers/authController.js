@@ -3,7 +3,7 @@ const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-// Generate JWT
+// Generate JWT Token
 const generateToken = (userId) => {
   return jwt.sign(
     { id: userId },
@@ -12,7 +12,7 @@ const generateToken = (userId) => {
   );
 };
 
-// Register user
+// Register Customer
 const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -20,14 +20,14 @@ const registerUser = async (req, res) => {
     if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Please provide all required fields",
+        message: "Please provide name, email and password",
       });
     }
 
     if (password.length < 6) {
       return res.status(400).json({
         success: false,
-        message: "Password must contain at least 6 characters",
+        message: "Password must be at least 6 characters",
       });
     }
 
@@ -38,9 +38,9 @@ const registerUser = async (req, res) => {
     });
 
     if (existingUser) {
-      return res.status(409).json({
+      return res.status(400).json({
         success: false,
-        message: "Email is already registered",
+        message: "Email already registered",
       });
     }
 
@@ -53,12 +53,9 @@ const registerUser = async (req, res) => {
       role: "customer",
     });
 
-    const token = generateToken(user._id);
-
     return res.status(201).json({
       success: true,
-      message: "Customer registration successful",
-      token,
+      message: "Customer registered successfully. Please login.",
       user: {
         id: user._id,
         name: user.name,
@@ -67,7 +64,7 @@ const registerUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Customer registration error:", error);
+    console.error("Registration error:", error);
 
     return res.status(500).json({
       success: false,
@@ -76,13 +73,14 @@ const registerUser = async (req, res) => {
   }
 };
 
-// Login user
+// Login Admin, Agent or Customer
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
+        success: false,
         message: "Please provide email and password",
       });
     }
@@ -91,24 +89,17 @@ const loginUser = async (req, res) => {
       email: email.toLowerCase().trim(),
     });
 
-    if (!user) {
+    if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({
-        message: "Invalid email or password",
-      });
-    }
-
-    // Compare entered password with hashed password
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      return res.status(401).json({
+        success: false,
         message: "Invalid email or password",
       });
     }
 
     const token = generateToken(user._id);
 
-    res.status(200).json({
+    return res.status(200).json({
+      success: true,
       message: "Login successful",
       token,
       user: {
@@ -119,11 +110,16 @@ const loginUser = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({
+    console.error("Login error:", error);
+
+    return res.status(500).json({
+      success: false,
       message: "Login failed",
-      error: error.message,
     });
   }
 };
 
-module.exports = { registerUser, loginUser };
+module.exports = {
+  registerUser,
+  loginUser,
+};

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -14,7 +15,7 @@ import {
 
 import API from "../services/api";
 
-function Dashboard() {
+const Dashboard = () => {
   const navigate = useNavigate();
 
   const [stats, setStats] = useState({
@@ -26,204 +27,293 @@ function Dashboard() {
   });
 
   const [tickets, setTickets] = useState([]);
+  const [agents, setAgents] = useState([]);
+
+  const [selectedAgents, setSelectedAgents] = useState({});
+  const [assigningTicketId, setAssigningTicketId] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [assignmentMessage, setAssignmentMessage] = useState("");
 
+  // FETCH DASHBOARD DATA
   const fetchDashboard = async () => {
     try {
-      setLoading(true);
       setError("");
 
       const response = await API.get("/dashboard/stats");
 
-      setStats(response.data.stats);
+      setStats(
+        response.data.stats || {
+          totalTickets: 0,
+          openTickets: 0,
+          inProgressTickets: 0,
+          resolvedTickets: 0,
+          urgentTickets: 0,
+        }
+      );
+
       setTickets(response.data.recentTickets || []);
     } catch (err) {
+      console.error("Dashboard error:", err);
+
       setError(
-        err.response?.data?.message ||
-        "Unable to load dashboard"
+        err.response?.data?.message || "Failed to load dashboard data."
       );
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchDashboard();
-  }, []);
+  // FETCH AGENTS
+  const fetchAgents = async () => {
+    try {
+      const response = await API.get("/tickets/agents");
+      setAgents(response.data.agents || []);
+    } catch (err) {
+      console.error("Error fetching agents:", err);
+    }
+  };
 
+  // ASSIGN TICKET TO AGENT
+  const handleAssignTicket = async (ticketId) => {
+    const agentId = selectedAgents[ticketId];
+
+    if (!agentId) {
+      setAssignmentMessage("Please select an agent first.");
+      return;
+    }
+
+    try {
+      setAssigningTicketId(ticketId);
+      setAssignmentMessage("");
+
+      await API.patch(`/tickets/${ticketId}/assign`, {
+        agentId,
+      });
+
+      setAssignmentMessage("Ticket assigned successfully!");
+
+      await fetchDashboard();
+    } catch (err) {
+      console.error("Assignment error:", err);
+
+      setAssignmentMessage(
+        err.response?.data?.message || "Failed to assign ticket."
+      );
+    } finally {
+      setAssigningTicketId("");
+    }
+  };
+
+  // REFRESH DASHBOARD
+  const handleRefresh = () => {
+    fetchDashboard();
+    fetchAgents();
+  };
+
+  // LOGOUT
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+
     navigate("/login");
   };
 
-  const cards = [
-    {
-      title: "Total Tickets",
-      value: stats.totalTickets,
-      icon: Ticket,
-      color: "blue",
-    },
-    {
-      title: "Open Tickets",
-      value: stats.openTickets,
-      icon: AlertCircle,
-      color: "orange",
-    },
-    {
-      title: "In Progress",
-      value: stats.inProgressTickets,
-      icon: Clock,
-      color: "purple",
-    },
-    {
-      title: "Resolved",
-      value: stats.resolvedTickets,
-      icon: CheckCircle,
-      color: "green",
-    },
-  ];
-
+  // STATUS STYLING
   const getStatusClass = (status) => {
-    return status.toLowerCase().replace(" ", "-");
+    switch (status) {
+      case "Open":
+        return "status-open";
+
+      case "In Progress":
+        return "status-progress";
+
+      case "Resolved":
+        return "status-resolved";
+
+      case "Closed":
+        return "status-closed";
+
+      default:
+        return "";
+    }
   };
 
+  // PRIORITY STYLING
   const getPriorityClass = (priority) => {
-    return priority.toLowerCase();
+    switch (priority) {
+      case "Urgent":
+        return "priority-urgent";
+
+      case "High":
+        return "priority-high";
+
+      case "Medium":
+        return "priority-medium";
+
+      case "Low":
+        return "priority-low";
+
+      default:
+        return "";
+    }
   };
+
+  useEffect(() => {
+    fetchDashboard();
+    fetchAgents();
+  }, []);
 
   if (loading) {
-    return (
-      <div className="dashboard-loading">
-        Loading your dashboard...
-      </div>
-    );
+    return <div className="loading">Loading dashboard...</div>;
   }
 
- return (
-  <div className="dashboard-page">
-    <aside className="dashboard-sidebar">
-      <div className="dashboard-brand">
-        <div className="brand-icon">
-          <Headphones size={23} />
-        </div>
-        <span>ServiceFlow</span>
-      </div>
+  return (
+    <div className="dashboard-container">
 
-      <div className="sidebar-menu">
-        <p className="sidebar-label">WORKSPACE</p>
-
-        {/* Dashboard */}
-        <div
-          className="sidebar-link active"
-          onClick={() => navigate("/dashboard")}
-          style={{ cursor: "pointer" }}
-        >
-          <Ticket size={19} />
-          Dashboard
+      {/* SIDEBAR */}
+      <aside className="sidebar">
+        <div className="sidebar-logo">
+          <Headphones size={28} />
+          <h2>ServiceFlow</h2>
         </div>
 
-        {/* Customers */}
-        <div
-          className="sidebar-link"
-          onClick={() => navigate("/customers")}
-          style={{ cursor: "pointer" }}
-        >
-          <Users size={19} />
-          Customers
-        </div>
-      </div>
+        <nav className="sidebar-menu">
+          <div className="sidebar-link active">
+            <Ticket size={19} />
+            Dashboard
+          </div>
 
-      <div className="sidebar-bottom">
-        <button onClick={handleLogout}>
+          <div
+            className="sidebar-link"
+            onClick={() => navigate("/customers")}
+            style={{ cursor: "pointer" }}
+          >
+            <Users size={19} />
+            Customers
+          </div>
+        </nav>
+
+        <button className="logout-btn" onClick={handleLogout}>
           <LogOut size={18} />
           Logout
         </button>
-      </div>
-    </aside>
+      </aside>
 
-    <main className="dashboard-main">
-      <header className="dashboard-topbar">
-        <div>
-          <h1>Dashboard</h1>
-          <p>Overview of your customer support activity</p>
-        </div>
+      {/* MAIN CONTENT */}
+      <main className="dashboard-main">
 
-        <button
-          className="refresh-button"
-          onClick={fetchDashboard}
-        >
-          <RefreshCw size={17} />
-          Refresh
-        </button>
-      </header>
-
-      {error && (
-        <div className="dashboard-error">
-          {error}
-        </div>
-      )}
-
-      <section className="welcome-section">
-        <div>
-          <h2>Welcome back!</h2>
-          <p>Here's what's happening with your support tickets.</p>
-        </div>
-
-        <button
-          className="new-query-button"
-          onClick={() => navigate("/submit-query")}
-        >
-          <Plus size={18} />
-          Customer Query Form
-        </button>
-      </section>
-
-      <section className="stats-grid">
-        {cards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <div className="stat-card" key={card.title}>
-              <div className={`stat-icon ${card.color}`}>
-                <Icon size={22} />
-              </div>
-
-              <div>
-                <p>{card.title}</p>
-                <h2>{card.value}</h2>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="urgent-banner">
-        <AlertCircle size={22} />
-        <div>
-          <strong>{stats.urgentTickets} urgent tickets</strong>
-          <p>Tickets requiring immediate attention</p>
-        </div>
-      </section>
-
-      <section className="tickets-section">
-        <div className="tickets-heading">
+        {/* TOPBAR */}
+        <header className="dashboard-topbar">
           <div>
-            <h2>Recent Customer Queries</h2>
-            <p>Latest tickets submitted by your customers</p>
+            <h2>Admin Dashboard</h2>
+            <p>Manage customer queries and support tickets</p>
           </div>
-        </div>
 
-        {tickets.length === 0 ? (
-          <div className="empty-tickets">
-            <Ticket size={35} />
-            <h3>No tickets yet</h3>
-            <p>Customer queries will appear here.</p>
+          <button className="refresh-btn" onClick={handleRefresh}>
+            <RefreshCw size={17} />
+            Refresh
+          </button>
+        </header>
+
+        {/* ERROR MESSAGE */}
+        {error && (
+          <div className="dashboard-error">
+            {error}
           </div>
-        ) : (
-          <div className="table-wrapper">
+        )}
+
+        {/* ASSIGNMENT MESSAGE */}
+        {assignmentMessage && (
+          <div className="dashboard-error">
+            {assignmentMessage}
+          </div>
+        )}
+
+        {/* WELCOME SECTION */}
+        <section className="welcome-section">
+          <div>
+            <h1>Welcome to ServiceFlow</h1>
+            <p>
+              Monitor customer queries, manage support tickets,
+              and assign work to your support team.
+            </p>
+          </div>
+
+          <button
+            className="primary-btn"
+            onClick={() => navigate("/submit-query")}
+          >
+            <Plus size={18} />
+            Customer Query Form
+          </button>
+        </section>
+
+        {/* STATISTICS CARDS */}
+        <section className="stats-grid">
+
+          <div className="stat-card">
+            <div className="stat-icon blue">
+              <Ticket size={23} />
+            </div>
+            <h3>Total Tickets</h3>
+            <h2>{stats.totalTickets}</h2>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon orange">
+              <Clock size={23} />
+            </div>
+            <h3>Open Tickets</h3>
+            <h2>{stats.openTickets}</h2>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon purple">
+              <RefreshCw size={23} />
+            </div>
+            <h3>In Progress</h3>
+            <h2>{stats.inProgressTickets}</h2>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-icon green">
+              <CheckCircle size={23} />
+            </div>
+            <h3>Resolved Tickets</h3>
+            <h2>{stats.resolvedTickets}</h2>
+          </div>
+
+        </section>
+
+        {/* URGENT TICKETS */}
+        <section className="urgent-banner">
+          <div className="urgent-icon">
+            <AlertCircle size={24} />
+          </div>
+
+          <div>
+            <h3>Urgent Tickets</h3>
+            <p>Tickets that require immediate attention</p>
+          </div>
+
+          <h2>{stats.urgentTickets}</h2>
+        </section>
+
+        {/* RECENT TICKETS */}
+        <section className="tickets-section">
+
+          <div className="section-heading">
+            <div>
+              <h2>Recent Customer Queries</h2>
+              <p>View and assign incoming support tickets</p>
+            </div>
+          </div>
+
+          <div className="table-container">
             <table className="tickets-table">
+
               <thead>
                 <tr>
                   <th>Customer</th>
@@ -231,52 +321,118 @@ function Dashboard() {
                   <th>Priority</th>
                   <th>Status</th>
                   <th>Date</th>
+                  <th>Assigned Agent</th>
                 </tr>
               </thead>
 
               <tbody>
-                {tickets.map((ticket) => (
-                  <tr key={ticket._id}>
-                    <td>
-                      <strong>
-                        {ticket.requesterName ||
-                          ticket.customer?.name ||
-                          "Customer"}
-                      </strong>
-                      <small>
-                        {ticket.requesterEmail ||
-                          ticket.customer?.email ||
-                          ""}
-                      </small>
-                    </td>
-
-                    <td>{ticket.subject}</td>
-
-                    <td>
-                      <span className={`priority ${getPriorityClass(ticket.priority)}`}>
-                        {ticket.priority}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span className={`status ${getStatusClass(ticket.status)}`}>
-                        {ticket.status}
-                      </span>
-                    </td>
-
-                    <td>
-                      {new Date(ticket.createdAt).toLocaleDateString()}
+                {tickets.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" className="empty-message">
+                      No customer queries found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  tickets.map((ticket) => (
+                    <tr key={ticket._id}>
+
+                      {/* CUSTOMER */}
+                      <td>
+                        <strong>
+                          {ticket.requesterName ||
+                            ticket.customer?.name ||
+                            "Unknown Customer"}
+                        </strong>
+
+                        <small>
+                          {ticket.requesterEmail ||
+                            ticket.customer?.email ||
+                            ""}
+                        </small>
+                      </td>
+
+                      {/* SUBJECT */}
+                      <td>{ticket.subject}</td>
+
+                      {/* PRIORITY */}
+                      <td>
+                        <span
+                          className={`priority-badge ${getPriorityClass(
+                            ticket.priority
+                          )}`}
+                        >
+                          {ticket.priority}
+                        </span>
+                      </td>
+
+                      {/* STATUS */}
+                      <td>
+                        <span
+                          className={`status-badge ${getStatusClass(
+                            ticket.status
+                          )}`}
+                        >
+                          {ticket.status}
+                        </span>
+                      </td>
+
+                      {/* DATE */}
+                      <td>
+                        {ticket.createdAt
+                          ? new Date(ticket.createdAt).toLocaleDateString()
+                          : "-"}
+                      </td>
+
+                      {/* ASSIGN AGENT */}
+                      <td>
+                        <select
+                          value={
+                            selectedAgents[ticket._id] ||
+                            ticket.assignedTo?._id ||
+                            ""
+                          }
+                          onChange={(e) =>
+                            setSelectedAgents((prev) => ({
+                              ...prev,
+                              [ticket._id]: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Select Agent</option>
+
+                          {agents.map((agent) => (
+                            <option key={agent._id} value={agent._id}>
+                              {agent.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          className="assign-btn"
+                          onClick={() =>
+                            handleAssignTicket(ticket._id)
+                          }
+                          disabled={assigningTicketId === ticket._id}
+                        >
+                          {assigningTicketId === ticket._id
+                            ? "Assigning..."
+                            : "Assign"}
+                        </button>
+                      </td>
+
+                    </tr>
+                  ))
+                )}
               </tbody>
+
             </table>
           </div>
-        )}
-      </section>
-    </main>
-  </div>
-);
-}
+
+        </section>
+
+      </main>
+    </div>
+  );
+};
 
 export default Dashboard;

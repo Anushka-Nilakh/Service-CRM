@@ -1,17 +1,13 @@
+
 const Ticket = require("../models/Ticket");
 const Customer = require("../models/Customer");
+const User = require("../models/User");
 const mongoose = require("mongoose");
 
-// CREATE TICKET
+// CREATE TICKET - ADMIN ONLY
 const createTicket = async (req, res) => {
   try {
-    const {
-      subject,
-      description,
-      customer,
-      priority,
-      category,
-    } = req.body;
+    const { subject, description, customer, priority, category } = req.body;
 
     if (!subject || !description || !customer) {
       return res.status(400).json({
@@ -40,39 +36,46 @@ const createTicket = async (req, res) => {
       subject,
       description,
       customer,
+      requesterName: existingCustomer.name,
+      requesterEmail: existingCustomer.email,
+      requesterPhone: existingCustomer.phone,
       priority,
       category,
       createdBy: req.user.id,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Ticket created successfully",
       ticket,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to create ticket",
       error: error.message,
     });
   }
 };
 
-// GET ALL TICKETS
+// GET TICKETS - ADMIN SEES ALL, AGENT SEES ASSIGNED ONLY
 const getTickets = async (req, res) => {
   try {
-    const tickets = await Ticket.find({
-      createdBy: req.user.id,
-    })
+    let filter = {};
+
+    if (req.user.role === "agent") {
+      filter = { assignedTo: req.user._id };
+    }
+
+    const tickets = await Ticket.find(filter)
       .populate("customer", "name email phone company")
       .populate("assignedTo", "name email")
       .sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       count: tickets.length,
       tickets,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to fetch tickets",
       error: error.message,
     });
@@ -90,22 +93,25 @@ const getTicketById = async (req, res) => {
       });
     }
 
-    const ticket = await Ticket.findOne({
-      _id: id,
-      createdBy: req.user.id,
-    })
+    let filter = { _id: id };
+
+    if (req.user.role === "agent") {
+      filter.assignedTo = req.user._id;
+    }
+
+    const ticket = await Ticket.findOne(filter)
       .populate("customer", "name email phone company")
       .populate("assignedTo", "name email");
 
     if (!ticket) {
       return res.status(404).json({
-        message: "Ticket not found",
+        message: "Ticket not found or not assigned to you",
       });
     }
 
-    res.status(200).json({ ticket });
+    return res.status(200).json({ ticket });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to fetch ticket",
       error: error.message,
     });
@@ -123,55 +129,60 @@ const updateTicket = async (req, res) => {
       });
     }
 
-    const allowedFields = [
-      "subject",
-      "description",
-      "priority",
-      "status",
-      "category",
-    ];
+    const ticketFilter = { _id: id };
 
-    const updates = {};
+    // Agents can update only tickets assigned to them
+    if (req.user.role === "agent") {
+      ticketFilter.assignedTo = req.user._id;
+    }
 
-    allowedFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        updates[field] = req.body[field];
-      }
-    });
-
-    const ticket = await Ticket.findOneAndUpdate(
-      {
-        _id: id,
-        createdBy: req.user.id,
-      },
-      updates,
-      {
-        new: true,
-        runValidators: true,
-      }
-    )
-      .populate("customer", "name email")
-      .populate("assignedTo", "name email");
+    const ticket = await Ticket.findOne(ticketFilter);
 
     if (!ticket) {
       return res.status(404).json({
-        message: "Ticket not found",
+        message: "Ticket not found or not assigned to you",
       });
     }
 
-    res.status(200).json({
+    let allowedFields;
+
+    if (req.user.role === "admin") {
+      allowedFields = [
+        "subject",
+        "description",
+        "priority",
+        "status",
+        "category",
+      ];
+    } else {
+      // Agents can only change ticket status
+      allowedFields = ["status"];
+    }
+
+    allowedFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        ticket[field] = req.body[field];
+      }
+    });
+
+    await ticket.save();
+
+    await ticket.populate("customer", "name email phone company");
+    await ticket.populate("assignedTo", "name email");
+
+    return res.status(200).json({
       message: "Ticket updated successfully",
       ticket,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to update ticket",
       error: error.message,
     });
   }
 };
 
-// DELETE TICKET
+// DELETE TICKET - ADMIN ONLY
 const deleteTicket = async (req, res) => {
   try {
     const { id } = req.params;
@@ -182,10 +193,7 @@ const deleteTicket = async (req, res) => {
       });
     }
 
-    const ticket = await Ticket.findOneAndDelete({
-      _id: id,
-      createdBy: req.user.id,
-    });
+    const ticket = await Ticket.findByIdAndDelete(id);
 
     if (!ticket) {
       return res.status(404).json({
@@ -193,16 +201,101 @@ const deleteTicket = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Ticket deleted successfully",
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to delete ticket",
       error: error.message,
     });
   }
 };
+
+// ASSIGN TICKET TO AGENT - ADMIN ONLY
+const assignTicket = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { agentId } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID",
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(agentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid agent ID",
+      });
+    }
+
+    // Check whether the selected user is an agent
+    const agent = await User.findOne({
+      _id: agentId,
+      role: "agent",
+    });
+
+    if (!agent) {
+      return res.status(404).json({
+        success: false,
+        message: "Agent not found",
+      });
+    }
+
+    // Find ticket
+    const ticket = await Ticket.findById(id);
+
+    if (!ticket) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found",
+      });
+    }
+
+    // Assign ticket
+    ticket.assignedTo = agent._id;
+
+    await ticket.save();
+
+    await ticket.populate("assignedTo", "name email");
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket assigned successfully",
+      ticket,
+    });
+  } catch (error) {
+    console.error("Assign ticket error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to assign ticket",
+    });
+  }
+};
+
+// GET ALL AGENTS - ADMIN ONLY
+const getAgents = async (req, res) => {
+  try {
+    const agents = await User.find({ role: "agent" })
+      .select("name email")
+      .sort({ name: 1 });
+
+    return res.status(200).json({
+      success: true,
+      agents,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch agents",
+    });
+  }
+};
+
 
 module.exports = {
   createTicket,
@@ -210,4 +303,6 @@ module.exports = {
   getTicketById,
   updateTicket,
   deleteTicket,
+  assignTicket,
+  getAgents,
 };

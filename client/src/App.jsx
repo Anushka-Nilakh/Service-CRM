@@ -5,6 +5,8 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import SubmitQuery from "./pages/SubmitQuery";
 import Customers from "./pages/Customers";
+import AgentDashboard from "./pages/AgentDashboard";
+import CustomerDashboard from "./pages/CustomerDashboard";
 
 function App() {
   return (
@@ -14,6 +16,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<Dashboard />} />
+<Route path="/agent-dashboard" element={<AgentDashboard />} />
+<Route path="/customer-dashboard" element={<CustomerDashboard />} />
         <Route path="/submit-query" element={<SubmitQuery />} />
         <Route path="/customers" element={<Customers />} />
       </Routes>

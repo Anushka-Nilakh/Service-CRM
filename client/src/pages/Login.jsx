@@ -1,6 +1,14 @@
+
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Headphones, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import {
+  Headphones,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+} from "lucide-react";
 import API from "../services/api";
 
 function Login() {
@@ -8,12 +16,14 @@ function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
 
     try {
       const response = await API.post("/auth/login", {
@@ -21,12 +31,28 @@ function Login() {
         password,
       });
 
-      localStorage.setItem("token", response.data.token);
-      localStorage.setItem("user", JSON.stringify(response.data.user));
+      const { token, user } = response.data;
 
-      navigate("/dashboard");
+      if (!["admin", "agent", "customer"].includes(user.role)) {
+        setError("Invalid user role.");
+        return;
+      }
+
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
+
+      if (user.role === "admin") {
+        navigate("/dashboard");
+      } else if (user.role === "agent") {
+        navigate("/agent-dashboard");
+      } else if (user.role === "customer") {
+        navigate("/customer-dashboard");
+      }
     } catch (error) {
-      alert(error.response?.data?.message || "Login failed");
+      console.error("Login error:", error);
+      setError(
+        error.response?.data?.message || "Login failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -34,7 +60,6 @@ function Login() {
 
   return (
     <div className="login-page">
-
       <div className="login-left">
         <div className="brand">
           <div className="brand-icon">
@@ -74,7 +99,6 @@ function Login() {
 
       <div className="login-right">
         <div className="login-card">
-
           <div className="mobile-brand">
             <Headphones size={25} />
             <span>ServiceFlow</span>
@@ -83,11 +107,16 @@ function Login() {
           <div className="welcome-text">
             <span className="welcome-label">WELCOME BACK</span>
             <h2>Sign in to your account</h2>
-            <p>Enter your credentials to access your CRM dashboard.</p>
+            <p>Access your account based on your user role.</p>
           </div>
 
-          <form onSubmit={handleLogin}>
+          {error && (
+            <div className="auth-error">
+              {error}
+            </div>
+          )}
 
+          <form onSubmit={handleLogin}>
             <label>Email Address</label>
 
             <div className="input-wrapper">
@@ -130,7 +159,6 @@ function Login() {
               {loading ? "Signing in..." : "Sign In"}
               {!loading && <ArrowRight size={19} />}
             </button>
-
           </form>
 
           <div className="register-text">
@@ -142,10 +170,8 @@ function Login() {
             <Lock size={14} />
             Secure authentication powered by JWT
           </div>
-
         </div>
       </div>
-
     </div>
   );
 }

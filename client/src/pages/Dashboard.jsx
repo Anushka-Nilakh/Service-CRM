@@ -11,6 +11,8 @@ import {
   LogOut,
   Plus,
   Users,
+  Brain,
+  MessageSquare,
 } from "lucide-react";
 
 import API from "../services/api";
@@ -28,7 +30,6 @@ const Dashboard = () => {
 
   const [tickets, setTickets] = useState([]);
   const [agents, setAgents] = useState([]);
-
   const [selectedAgents, setSelectedAgents] = useState({});
   const [assigningTicketId, setAssigningTicketId] = useState("");
 
@@ -56,9 +57,9 @@ const Dashboard = () => {
       setTickets(response.data.recentTickets || []);
     } catch (err) {
       console.error("Dashboard error:", err);
-
       setError(
-        err.response?.data?.message || "Failed to load dashboard data."
+        err.response?.data?.message ||
+          "Failed to load dashboard data."
       );
     } finally {
       setLoading(false);
@@ -93,13 +94,12 @@ const Dashboard = () => {
       });
 
       setAssignmentMessage("Ticket assigned successfully!");
-
       await fetchDashboard();
     } catch (err) {
       console.error("Assignment error:", err);
-
       setAssignmentMessage(
-        err.response?.data?.message || "Failed to assign ticket."
+        err.response?.data?.message ||
+          "Failed to assign ticket."
       );
     } finally {
       setAssigningTicketId("");
@@ -116,7 +116,6 @@ const Dashboard = () => {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-
     navigate("/login");
   };
 
@@ -125,16 +124,12 @@ const Dashboard = () => {
     switch (status) {
       case "Open":
         return "status-open";
-
       case "In Progress":
         return "status-progress";
-
       case "Resolved":
         return "status-resolved";
-
       case "Closed":
         return "status-closed";
-
       default:
         return "";
     }
@@ -145,16 +140,26 @@ const Dashboard = () => {
     switch (priority) {
       case "Urgent":
         return "priority-urgent";
-
       case "High":
         return "priority-high";
-
       case "Medium":
         return "priority-medium";
-
       case "Low":
         return "priority-low";
+      default:
+        return "";
+    }
+  };
 
+  // SENTIMENT STYLING
+  const getSentimentClass = (sentiment) => {
+    switch (sentiment) {
+      case "Negative":
+        return "sentiment-negative";
+      case "Positive":
+        return "sentiment-positive";
+      case "Neutral":
+        return "sentiment-neutral";
       default:
         return "";
     }
@@ -171,7 +176,6 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard-container">
-
       {/* SIDEBAR */}
       <aside className="sidebar">
         <div className="sidebar-logo">
@@ -203,7 +207,6 @@ const Dashboard = () => {
 
       {/* MAIN CONTENT */}
       <main className="dashboard-main">
-
         {/* TOPBAR */}
         <header className="dashboard-topbar">
           <div>
@@ -217,14 +220,10 @@ const Dashboard = () => {
           </button>
         </header>
 
-        {/* ERROR MESSAGE */}
         {error && (
-          <div className="dashboard-error">
-            {error}
-          </div>
+          <div className="dashboard-error">{error}</div>
         )}
 
-        {/* ASSIGNMENT MESSAGE */}
         {assignmentMessage && (
           <div className="dashboard-error">
             {assignmentMessage}
@@ -250,9 +249,8 @@ const Dashboard = () => {
           </button>
         </section>
 
-        {/* STATISTICS CARDS */}
+        {/* STATISTICS */}
         <section className="stats-grid">
-
           <div className="stat-card">
             <div className="stat-icon blue">
               <Ticket size={23} />
@@ -284,7 +282,6 @@ const Dashboard = () => {
             <h3>Resolved Tickets</h3>
             <h2>{stats.resolvedTickets}</h2>
           </div>
-
         </section>
 
         {/* URGENT TICKETS */}
@@ -303,17 +300,15 @@ const Dashboard = () => {
 
         {/* RECENT TICKETS */}
         <section className="tickets-section">
-
           <div className="section-heading">
             <div>
               <h2>Recent Customer Queries</h2>
-              <p>View and assign incoming support tickets</p>
+              <p>View, analyze and assign incoming support tickets</p>
             </div>
           </div>
 
           <div className="table-container">
             <table className="tickets-table">
-
               <thead>
                 <tr>
                   <th>Customer</th>
@@ -322,20 +317,20 @@ const Dashboard = () => {
                   <th>Status</th>
                   <th>Date</th>
                   <th>Assigned Agent</th>
+                  <th>AI Analysis</th>
                 </tr>
               </thead>
 
               <tbody>
                 {tickets.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="empty-message">
+                    <td colSpan="7" className="empty-message">
                       No customer queries found.
                     </td>
                   </tr>
                 ) : (
                   tickets.map((ticket) => (
                     <tr key={ticket._id}>
-
                       {/* CUSTOMER */}
                       <td>
                         <strong>
@@ -379,7 +374,9 @@ const Dashboard = () => {
                       {/* DATE */}
                       <td>
                         {ticket.createdAt
-                          ? new Date(ticket.createdAt).toLocaleDateString()
+                          ? new Date(
+                              ticket.createdAt
+                            ).toLocaleDateString()
                           : "-"}
                       </td>
 
@@ -401,7 +398,10 @@ const Dashboard = () => {
                           <option value="">Select Agent</option>
 
                           {agents.map((agent) => (
-                            <option key={agent._id} value={agent._id}>
+                            <option
+                              key={agent._id}
+                              value={agent._id}
+                            >
                               {agent.name}
                             </option>
                           ))}
@@ -412,7 +412,9 @@ const Dashboard = () => {
                           onClick={() =>
                             handleAssignTicket(ticket._id)
                           }
-                          disabled={assigningTicketId === ticket._id}
+                          disabled={
+                            assigningTicketId === ticket._id
+                          }
                         >
                           {assigningTicketId === ticket._id
                             ? "Assigning..."
@@ -420,16 +422,80 @@ const Dashboard = () => {
                         </button>
                       </td>
 
+                      {/* AI ANALYSIS */}
+                      <td>
+                        {ticket.summary ||
+                        ticket.sentiment ||
+                        ticket.suggestedReply ? (
+                          <details className="ai-analysis-details">
+                            <summary>
+                              <Brain size={16} />
+                              View AI Analysis
+                            </summary>
+
+                            <div className="ai-analysis-content">
+                              <p>
+                                <strong>Category:</strong>{" "}
+                                {ticket.category || "Pending"}
+                              </p>
+
+                              <p>
+                                <strong>AI Priority:</strong>{" "}
+                                <span
+                                  className={`priority-badge ${getPriorityClass(
+                                    ticket.priority
+                                  )}`}
+                                >
+                                  {ticket.priority || "Pending"}
+                                </span>
+                              </p>
+
+                              <p>
+                                <strong>Sentiment:</strong>{" "}
+                                <span
+                                  className={`sentiment-badge ${getSentimentClass(
+                                    ticket.sentiment
+                                  )}`}
+                                >
+                                  {ticket.sentiment || "Pending"}
+                                </span>
+                              </p>
+
+                              <div className="ai-summary">
+                                <strong>
+                                  <Brain size={15} /> AI Summary
+                                </strong>
+                                <p>
+                                  {ticket.summary ||
+                                    "AI summary not available yet."}
+                                </p>
+                              </div>
+
+                              <div className="ai-reply">
+                                <strong>
+                                  <MessageSquare size={15} /> Suggested
+                                  Customer Reply
+                                </strong>
+                                <p>
+                                  {ticket.suggestedReply ||
+                                    "Suggested reply not available yet."}
+                                </p>
+                              </div>
+                            </div>
+                          </details>
+                        ) : (
+                          <span className="ai-pending">
+                            AI analysis pending
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}
               </tbody>
-
             </table>
           </div>
-
         </section>
-
       </main>
     </div>
   );

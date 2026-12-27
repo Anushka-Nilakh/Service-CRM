@@ -1859,3 +1859,100 @@ button, input {
     flex-direction: column;
   }
 }
+
+
+/* AI Analysis */
+.ai-analysis-details {
+  min-width: 180px;
+  position: relative;
+}
+
+.ai-analysis-details summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  color: #4f46e5;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 8px;
+  border-radius: 7px;
+  background: #eef2ff;
+  list-style: none;
+}
+
+.ai-analysis-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.ai-analysis-content {
+  min-width: 280px;
+  max-width: 380px;
+  padding: 15px;
+  margin-top: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+  white-space: normal;
+}
+
+.ai-analysis-content > p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.sentiment-badge {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sentiment-negative {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.sentiment-positive {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sentiment-neutral {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.ai-summary,
+.ai-reply {
+  margin-top: 14px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.ai-summary strong,
+.ai-reply strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.ai-summary p,
+.ai-reply p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+
+.ai-pending {
+  color: #94a3b8;
+  font-size: 12px;
+}
+

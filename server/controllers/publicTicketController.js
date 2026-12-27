@@ -1,4 +1,7 @@
 const Ticket = require("../models/Ticket");
+const {
+  notifyN8nTicketCreated,
+} = require("../utils/automation");
 
 const submitCustomerQuery = async (req, res) => {
   try {
@@ -47,6 +50,10 @@ const submitCustomerQuery = async (req, res) => {
       customer: null,
       createdBy: null,
     });
+
+    notifyN8nTicketCreated(ticket, "public_form").catch((error) => {
+  console.error("Ticket automation error:", error.message);
+});
 
     return res.status(201).json({
       success: true,

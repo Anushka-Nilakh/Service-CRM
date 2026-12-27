@@ -3,6 +3,9 @@ const Ticket = require("../models/Ticket");
 const Customer = require("../models/Customer");
 const User = require("../models/User");
 const mongoose = require("mongoose");
+const {
+  notifyN8nTicketCreated,
+} = require("../utils/automation");
 
 // CREATE TICKET - ADMIN ONLY
 const createTicket = async (req, res) => {
@@ -43,6 +46,10 @@ const createTicket = async (req, res) => {
       category,
       createdBy: req.user.id,
     });
+
+    notifyN8nTicketCreated(ticket, "admin").catch((error) => {
+  console.error("Ticket automation error:", error.message);
+});
 
     return res.status(201).json({
       message: "Ticket created successfully",
@@ -295,6 +302,55 @@ const getAgents = async (req, res) => {
     });
   }
 };
+const updateAITicketAnalysis = async (req, res) => {
+  try {
+    const secret = req.headers["x-n8n-secret"];
+
+    if (secret !== process.env.N8N_WEBHOOK_SECRET) {
+      return res.status(401).json({
+        message: "Unauthorized n8n request"
+      });
+    }
+
+    const {
+      ticketId,
+      category,
+      priority,
+      sentiment,
+      summary,
+      suggestedReply
+    } = req.body;
+
+    const ticket = await Ticket.findByIdAndUpdate(
+      ticketId,
+      {
+        category,
+        priority,
+        sentiment,
+        summary,
+        suggestedReply
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!ticket) {
+      return res.status(404).json({
+        message: "Ticket not found"
+      });
+    }
+
+    res.status(200).json({
+      message: "AI analysis saved successfully",
+      ticket
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
 
 
 module.exports = {
@@ -305,4 +361,5 @@ module.exports = {
   deleteTicket,
   assignTicket,
   getAgents,
+  updateAITicketAnalysis,
 };

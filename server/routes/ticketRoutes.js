@@ -10,6 +10,7 @@ const {
   deleteTicket,
   assignTicket,
   getAgents,
+  updateAITicketAnalysis,
 } = require("../controllers/ticketController");
 
 const {
@@ -17,6 +18,10 @@ const {
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
+// n8n AI callback - protected using N8N_WEBHOOK_SECRET
+router.post("/ai-analysis", updateAITicketAnalysis);
+
+// All routes below require user authentication
 router.use(protect);
 
 router.patch(
@@ -25,18 +30,14 @@ router.patch(
   assignTicket
 );
 
-// Only Admin can create tickets
 router.post("/", authorizeRoles("admin"), createTicket);
 
-// Admin and Agent can view tickets
-// router.get("/", authorizeRoles("admin", "agent"), getTickets);
 router.get("/agents", authorizeRoles("admin"), getAgents);
+
 router.get("/:id", authorizeRoles("admin", "agent"), getTicketById);
 
-// Admin and Agent can update tickets (controller applies field-level permissions)
 router.put("/:id", authorizeRoles("admin", "agent"), updateTicket);
 
-// Only Admin can delete tickets
 router.delete("/:id", authorizeRoles("admin"), deleteTicket);
 
 module.exports = router;

@@ -284,6 +284,102 @@ const assignTicket = async (req, res) => {
   }
 };
 
+//Automatic ticket assignment based on workload
+const autoAssignTicket = async (req, res) => {
+  try {
+    const { ticketId } = req.body;
+
+    // Validate ticket ID
+    if (!mongoose.Types.ObjectId.isValid(ticketId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID",
+      });
+    }
+
+    // Find ticket
+    const ticket = await Ticket.findById(ticketId);
+
+    if (!ticket) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found",
+      });
+    }
+
+    // Do not reassign resolved tickets
+    if (ticket.status === "Resolved") {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot assign a resolved ticket",
+      });
+    }
+
+    // Get all agents
+    const agents = await User.find({ role: "agent" }).select(
+      "_id name email"
+    );
+
+    if (agents.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No agents available",
+      });
+    }
+
+    // Count active tickets assigned to each agent
+    const workload = await Ticket.aggregate([
+      {
+        $match: {
+          assignedTo: { $in: agents.map((agent) => agent._id) },
+          status: { $in: ["Open", "In Progress"] },
+          _id: { $ne: ticket._id },
+        },
+      },
+      {
+        $group: {
+          _id: "$assignedTo",
+          activeTickets: { $sum: 1 },
+        },
+      },
+    ]);
+
+    // Find agent with the lowest workload
+    const workloadMap = new Map(
+      workload.map((item) => [
+        item._id.toString(),
+        item.activeTickets,
+      ])
+    );
+
+    const selectedAgent = [...agents].sort((a, b) => {
+      const aCount = workloadMap.get(a._id.toString()) || 0;
+      const bCount = workloadMap.get(b._id.toString()) || 0;
+
+      return aCount - bCount;
+    })[0];
+
+    // Assign ticket
+    ticket.assignedTo = selectedAgent._id;
+    await ticket.save();
+    await ticket.populate("assignedTo", "name email");
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket automatically assigned successfully",
+      ticket,
+    });
+  } catch (error) {
+    console.error("Auto assignment error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Automatic assignment failed",
+    });
+  }
+};
+
+
 // GET ALL AGENTS - ADMIN ONLY
 const getAgents = async (req, res) => {
   try {
@@ -362,4 +458,5 @@ module.exports = {
   assignTicket,
   getAgents,
   updateAITicketAnalysis,
+  autoAssignTicket,
 };

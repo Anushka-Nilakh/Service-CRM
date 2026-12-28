@@ -11,6 +11,7 @@ const {
   assignTicket,
   getAgents,
   updateAITicketAnalysis,
+  autoAssignTicket,
 } = require("../controllers/ticketController");
 
 const {
@@ -28,6 +29,12 @@ router.patch(
   "/:id/assign",
   authorizeRoles("admin"),
   assignTicket
+);
+
+router.post(
+  "/auto-assign",
+  authorizeRoles("admin"),
+  autoAssignTicket
 );
 
 router.post("/", authorizeRoles("admin"), createTicket);

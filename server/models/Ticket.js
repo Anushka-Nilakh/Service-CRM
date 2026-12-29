@@ -77,6 +77,18 @@ const ticketSchema = new mongoose.Schema(
       default: "",
     },
 
+        // Agent resolution details
+    resolution: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
+
     assignedTo: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

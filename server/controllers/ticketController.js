@@ -63,13 +63,18 @@ const createTicket = async (req, res) => {
   }
 };
 
-// GET TICKETS - ADMIN SEES ALL, AGENT SEES ASSIGNED ONLY
+// GET TICKETS - ROLE-BASED ACCESS
 const getTickets = async (req, res) => {
   try {
     let filter = {};
 
     if (req.user.role === "agent") {
       filter = { assignedTo: req.user._id };
+    } 
+    else if (req.user.role === "customer") {
+      filter = {
+        requesterEmail: req.user.email.toLowerCase(),
+      };
     }
 
     const tickets = await Ticket.find(filter)
@@ -81,7 +86,10 @@ const getTickets = async (req, res) => {
       count: tickets.length,
       tickets,
     });
+
   } catch (error) {
+    console.error("Get tickets error:", error);
+
     return res.status(500).json({
       message: "Failed to fetch tickets",
       error: error.message,
@@ -89,13 +97,14 @@ const getTickets = async (req, res) => {
   }
 };
 
-// GET SINGLE TICKET
+// GET SINGLE TICKET - ROLE-BASED ACCESS
 const getTicketById = async (req, res) => {
   try {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
+        success: false,
         message: "Invalid ticket ID",
       });
     }
@@ -104,6 +113,9 @@ const getTicketById = async (req, res) => {
 
     if (req.user.role === "agent") {
       filter.assignedTo = req.user._id;
+    } 
+    else if (req.user.role === "customer") {
+      filter.requesterEmail = req.user.email.toLowerCase();
     }
 
     const ticket = await Ticket.findOne(filter)
@@ -112,13 +124,18 @@ const getTicketById = async (req, res) => {
 
     if (!ticket) {
       return res.status(404).json({
-        message: "Ticket not found or not assigned to you",
+        success: false,
+        message: "Ticket not found or you are not authorized to access it.",
       });
     }
 
     return res.status(200).json({ ticket });
+
   } catch (error) {
+    console.error("Get single ticket error:", error);
+
     return res.status(500).json({
+      success: false,
       message: "Failed to fetch ticket",
       error: error.message,
     });
@@ -380,6 +397,76 @@ const autoAssignTicket = async (req, res) => {
 };
 
 
+// RESOLVE TICKET - ASSIGNED AGENT OR ADMIN
+const resolveTicket = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { resolution } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ticket ID",
+      });
+    }
+
+    if (!resolution || !resolution.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Resolution details are required",
+      });
+    }
+
+    const filter = { _id: id };
+
+    // Agent can resolve only their assigned tickets
+    if (req.user.role === "agent") {
+      filter.assignedTo = req.user._id;
+    }
+
+    const ticket = await Ticket.findOne(filter);
+
+    if (!ticket) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found or not assigned to you",
+      });
+    }
+
+    if (ticket.status === "Resolved") {
+      return res.status(400).json({
+        success: false,
+        message: "Ticket is already resolved",
+      });
+    }
+
+    ticket.resolution = resolution.trim();
+    ticket.status = "Resolved";
+    ticket.resolvedAt = new Date();
+
+    await ticket.save();
+
+    await ticket.populate("customer", "name email phone company");
+    await ticket.populate("assignedTo", "name email");
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket resolved successfully",
+      ticket,
+    });
+
+  } catch (error) {
+    console.error("Resolve ticket error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to resolve ticket",
+    });
+  }
+};
+
+
+
 // GET ALL AGENTS - ADMIN ONLY
 const getAgents = async (req, res) => {
   try {
@@ -459,4 +546,5 @@ module.exports = {
   getAgents,
   updateAITicketAnalysis,
   autoAssignTicket,
+  resolveTicket,
 };

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import API from "../services/api";
+import "./AgentDashboard.css";
 
 
 const AgentDashboard = () => {
@@ -21,6 +22,9 @@ const AgentDashboard = () => {
   const [updatingTicket, setUpdatingTicket] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [selectedTicket, setSelectedTicket] = useState(null);
+const [resolution, setResolution] = useState("");
+const [resolving, setResolving] = useState(false);
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -75,6 +79,40 @@ const AgentDashboard = () => {
       setUpdatingTicket(null);
     }
   };
+
+
+const handleResolveTicket = async () => {
+  if (!resolution.trim()) {
+    setError("Please enter resolution details.");
+    return;
+  }
+
+  try {
+    setResolving(true);
+    setError("");
+    setSuccess("");
+
+    const response = await API.patch(
+      `/tickets/${selectedTicket._id}/resolve`,
+      { resolution }
+    );
+
+    setSuccess(response.data.message || "Ticket resolved successfully.");
+
+    setSelectedTicket(null);
+    setResolution("");
+
+    await fetchTickets(true);
+  } catch (err) {
+    console.error("Error resolving ticket:", err);
+    setError(
+      err.response?.data?.message || "Unable to resolve ticket."
+    );
+  } finally {
+    setResolving(false);
+  }
+};
+
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -278,6 +316,20 @@ const AgentDashboard = () => {
                     </div>
                   </div>
 
+                  <div className="agent-ticket-actions">
+  <button
+    className="agent-view-btn"
+    onClick={() => {
+      setSelectedTicket(ticket);
+      setResolution(ticket.resolution || "");
+      setError("");
+      setSuccess("");
+    }}
+  >
+    View Details
+  </button>
+</div>
+
                   <div className="agent-ticket-footer">
                     <label htmlFor={`status-${ticket._id}`}>
                       Update Status
@@ -316,6 +368,153 @@ const AgentDashboard = () => {
             </div>
           )}
         </section>
+        
+{selectedTicket && (
+  <div
+    className="agent-modal-overlay"
+    onClick={() => {
+      setSelectedTicket(null);
+      setResolution("");
+    }}
+  >
+    <div
+      className="agent-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="agent-modal-header">
+        <div>
+          <span className="agent-ticket-id">
+            TICKET #{selectedTicket._id.slice(-6).toUpperCase()}
+          </span>
+          <h2>{selectedTicket.subject}</h2>
+          <span className={`agent-status-badge ${getStatusClass(selectedTicket.status)}`}>
+            {selectedTicket.status}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="agent-modal-close"
+          onClick={() => {
+            setSelectedTicket(null);
+            setResolution("");
+          }}
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="agent-modal-content">
+
+        <div className="agent-detail-group">
+  <h3>Customer Information</h3>
+
+  <div className="agent-info-row">
+    <span>Customer Name</span>
+    <strong>{selectedTicket.requesterName || "Not available"}</strong>
+  </div>
+
+  <div className="agent-info-row">
+    <span>Email Address</span>
+    <strong>{selectedTicket.requesterEmail || "Not available"}</strong>
+  </div>
+
+  <div className="agent-info-row">
+    <span>Phone Number</span>
+    <strong>{selectedTicket.requesterPhone || "Not available"}</strong>
+  </div>
+
+  <div className="agent-info-row">
+    <span>Priority</span>
+    <strong>{selectedTicket.priority}</strong>
+  </div>
+</div>
+
+        <div className="agent-detail-group">
+  <h3>Customer Complaint</h3>
+  <div className="agent-complaint-box">
+    {selectedTicket.description}
+  </div>
+</div>
+
+        <div className="agent-detail-group">
+  <h3>AI Analysis</h3>
+
+  <div className="agent-info-row">
+    <span>Category</span>
+    <strong>{selectedTicket.category || "Other"}</strong>
+  </div>
+
+  <div className="agent-info-row">
+    <span>Sentiment</span>
+    <strong>{selectedTicket.sentiment || "Neutral"}</strong>
+  </div>
+
+  <div className="agent-info-row">
+    <span>AI Generated Summary</span>
+    <strong>{selectedTicket.summary || "No summary available."}</strong>
+  </div>
+</div>
+       {selectedTicket.suggestedReply && (
+  <div className="agent-detail-group">
+    <h3>AI Suggested Reply</h3>
+    <div className="agent-suggested-reply">
+      <div className="suggested-reply-label">
+        <span>AI Generated Response</span>
+      </div>
+      <p>{selectedTicket.suggestedReply}</p>
+    </div>
+  </div>
+)}
+        {selectedTicket.status === "Resolved" ? (
+          <section className="agent-detail-section">
+            <h3>Resolution Details</h3>
+
+            <div className="agent-resolution-display">
+              <p>{selectedTicket.resolution || "No resolution notes available."}</p>
+
+              {selectedTicket.resolvedAt && (
+                <span>
+                  Resolved on:{" "}
+                  {new Date(selectedTicket.resolvedAt).toLocaleString()}
+                </span>
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="agent-detail-section">
+            <h3>Resolve Customer Ticket</h3>
+
+            <div className="agent-resolution-form">
+              <label htmlFor="resolution-notes">
+                Resolution Notes
+              </label>
+
+              <textarea
+                id="resolution-notes"
+                rows={5}
+                value={resolution}
+                onChange={(e) => setResolution(e.target.value)}
+                placeholder="Describe the steps taken to resolve the customer's issue..."
+              />
+
+              <button
+                type="button"
+                className="agent-resolve-btn"
+                onClick={handleResolveTicket}
+                disabled={resolving}
+              >
+                {resolving ? "Resolving..." : "Resolve Ticket"}
+              </button>
+            </div>
+          </section>
+        )}
+
+      </div>
+    </div>
+  </div>
+)}
+
       </main>
     </div>
   );
